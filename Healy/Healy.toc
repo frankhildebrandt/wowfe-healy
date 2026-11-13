@@ -1,0 +1,21 @@
+## Interface: 16001
+## Title: Healy
+## Notes: Dedicated party and raid healing frames with buffs and reminders.
+## Notes-deDE: Gruppen- und Raidfenster mit Buffs und Heilprognose für Druiden, Paladine, Priester und Schamanen.
+## Author: wowfe-healy
+## Version: 0.6.1
+## Dependencies: Blizzard_UnitFrame, Blizzard_AuraContainer
+## SavedVariables: HealyDB
+
+Spells.lua
+Buffs.lua
+NativeAuras.lua
+HealPrediction.lua
+HealStats.lua
+HealMarkers.lua
+NativeFrames.lua
+IncomingHeals.lua
+UnitUpdates.lua
+Frames.lua
+Settings.lua
+Core.lua
