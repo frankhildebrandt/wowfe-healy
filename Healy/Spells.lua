@@ -113,15 +113,6 @@ local function Secret(value)
     return issecretvalue and issecretvalue(value) or false
 end
 
--- Prefer the supported player spell bank; use the legacy shim only if absent.
--- Unreadable or failed queries stay unknown rather than guessing knowledge.
-function ns.IsPlayerSpellKnown(spellID)
-    local query = C_SpellBook and C_SpellBook.IsSpellKnown or IsPlayerSpell
-    if type(query) ~= "function" then return nil end
-    local ok, known = pcall(query, spellID)
-    if ok and not Secret(known) and type(known) == "boolean" then return known end
-end
-
 function ns.GetPlayerClass()
     if not UnitClass then return nil end
     local ok, _, class = pcall(UnitClass, "player")

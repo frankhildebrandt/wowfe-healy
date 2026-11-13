@@ -76,8 +76,7 @@ local function setup(class)
         return env.powerType
     end
     Enum = {PowerType = {Mana = 0}}
-    IsPlayerSpell = nil
-    C_SpellBook = {IsSpellKnown = function(spellID) return env.known[spellID] == true end}
+    IsPlayerSpell = function(spellID) return env.known[spellID] == true end
     C_Secrets = {
         ShouldAurasBeSecret = function() return env.globalSecret end,
         ShouldUnitAuraIndexBeSecret = function(unit, index, filter)
@@ -101,32 +100,6 @@ local function setup(class)
     ns.UpdateKnownBuffs()
     return ns, env
 end
-
-test("modern spellbook recognizes learned buffs without the deprecated global", function()
-    local ns, env = setup()
-    IsPlayerSpell = nil
-    C_SpellBook = {IsSpellKnown = function(id) return env.known[id] == true end}
-    ns.UpdateKnownBuffs()
-    equal(ns.knownBuffs.mark, true)
-    equal(ns.knownBuffs.thorns, true)
-end)
-
-test("modern spellbook false, secret and failures do not fall back to legacy guesses", function()
-    for _, mode in ipairs({"false", "secret", "error"}) do
-        local ns, env = setup()
-        local token = env:secret()
-        C_SpellBook = {IsSpellKnown = function()
-            if mode == "error" then error("not available") end
-            if mode == "secret" then return token end
-            return false
-        end}
-        local legacyCalls = 0
-        IsPlayerSpell = function() legacyCalls = legacyCalls + 1; return true end
-        ns.UpdateKnownBuffs()
-        equal(next(ns.knownBuffs), nil, mode)
-        equal(legacyCalls, 0, "modern result must not trigger the legacy fallback")
-    end
-end)
 
 test("an empty, completely readable aura list means both buffs are missing", function()
     local ns, env = setup()
@@ -318,7 +291,6 @@ end)
 
 test("missing spellbook API and secret knowledge results do not enable reminders", function()
     local ns, env = setup()
-    C_SpellBook = nil
     IsPlayerSpell = nil
     ns.UpdateKnownBuffs()
     listEqual(ns.GetMissingBuffs("party1", ns.ReadBuffs("party1"), {thorns = "all"}), {})
@@ -890,7 +862,7 @@ end)
 
 test("failed spellbook reads leave all priest requirements disabled", function()
     local ns = setup("PRIEST")
-    C_SpellBook.IsSpellKnown = function() error("spellbook unavailable") end
+    IsPlayerSpell = function() error("spellbook unavailable") end
     ns.UpdateKnownBuffs()
     equal(next(ns.knownBuffs), nil)
     listEqual(ns.GetMissingBuffs("party1", ns.ReadBuffs("party1"), {}), {})

@@ -907,28 +907,6 @@ test("vehicle unit attributes defer in combat and rebind native events after com
     equal(env.calls.legacyPrediction, nil)
 end)
 
-test("native vehicle changes request matching aura binding only after protected rebinding is allowed", function()
-    local ns, env = setup()
-    env:bind()
-    env.card.auraDisplay = {unit = "party1"}
-    ns.RefreshAuraDisplay = function(display)
-        assert(not env.combat, "aura binding refresh before protected vehicle change")
-        display.unit = env.card.displayedUnit
-    end
-    env.vehicle, env.units.partypet1 = true, true
-    env.combat = true
-    env:event("UNIT_ENTERED_VEHICLE", "party1")
-    equal(env.card.auraDisplay.unit, "party1")
-    env.combat = false
-    env:event("PLAYER_REGEN_ENABLED")
-    equal(env.card.auraDisplay.unit, "partypet1")
-    equal(env.card.auraDisplay.unit, env.card.attributes.unit)
-    env.vehicle = false
-    env:event("UNIT_EXITED_VEHICLE", "party1")
-    equal(env.card.auraDisplay.unit, "party1")
-    equal(env.card.auraDisplay.unit, env.card.attributes.unit)
-end)
-
 test("safe native power role ready-check and status partial updates remain functional", function()
     local _, env = setup()
     env:bind()

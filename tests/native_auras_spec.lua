@@ -21,8 +21,7 @@ local function setup(class)
         env.nativeWrites = env.nativeWrites + 1
     end
     local function region(parent, kind)
-        local item = {parent = parent, kind = kind or "Region", shown = true,
-            level = parent and parent:GetFrameLevel() + 1 or 3}
+        local item = {parent = parent, kind = kind or "Region", shown = true, level = 3}
         function item:SetPoint(...) self.point = {...} end
         function item:ClearAllPoints() self.point = nil end
         function item:SetAllPoints(target) self.allPoints = target end
@@ -140,7 +139,7 @@ local function setup(class)
     GetTime = function() return 100 end
     local ns = {active = true, db = {buffs = true, expiring = true, expireWarningSeconds = 60},
         buffFamilies = {mark = {icon = 136078}, thorns = {icon = 136104}}}
-    ns.IsSecret = function(value) return env.secretToken ~= nil and value == env.secretToken end
+    ns.IsSecret = function(value) return value == env.secretToken end
     ns.CanCheckBuffs = function() return env.readable and not env.combat and not env.secret end
     ns.ReadVisibleBuffs = function() error("native display must replace the old manual active-buff list") end
     ns.ReadBuffs = function(unit)
@@ -179,56 +178,6 @@ test("native groups and fixed own-HoT slots replace active-aura scanning", funct
     equal(env.auraQueries, 0)
     equal(env.warningReads, 0)
     equal(card.name.point, nil, "name lane must remain untouched")
-end)
-
-test("initial native aura binding follows an already displayed vehicle", function()
-    local ns, env, card = setup()
-    card.displayedUnit = "partypet1"
-    local display = env:create("party1")
-    for _, host in ipairs({display.buffs, display.hots, display.debuffs}) do
-        equal(host.unit, "partypet1")
-    end
-    ns.RefreshAuraDisplay(display)
-    equal(display.unit, "partypet1")
-    equal(env.warningUnit, "partypet1")
-end)
-
-test("vehicle entry and exit keep all aura hosts and warning queries on the displayed unit", function()
-    local ns, env, card = setup()
-    local display = env:create()
-    ns.LayoutAuraDisplay(display, 200, 64)
-    for _, unit in ipairs({"partypet1", "party1"}) do
-        card.displayedUnit = unit
-        equal(ns.RefreshAuraDisplay(display), true)
-        equal(display.unit, unit)
-        for _, host in ipairs({display.buffs, display.hots, display.debuffs}) do equal(host.unit, unit) end
-        equal(env.warningUnit, unit)
-    end
-end)
-
-test("restricted vehicle rebinding hides stale auras and replays on the next allowed refresh", function()
-    local ns, env, card = setup()
-    local display = env:create()
-    ns.LayoutAuraDisplay(display, 200, 64)
-    env.warnings = {{key = "mark", kind = "missing"}}
-    ns.RefreshAuraDisplay(display)
-    local writes, reads = env.nativeWrites, env.warningReads
-    env.secret, card.displayedUnit = true, "partypet1"
-    equal(ns.RefreshAuraDisplay(display), false)
-    equal(display.pendingUnit, true)
-    equal(ns.auraConfigPending, true)
-    equal(display.root.shown, false, "hide the addon-owned ancestor while hosts still refer to the old unit")
-    equal(display.warningCount, 0)
-    equal(env.nativeWrites, writes)
-    equal(env.warningReads, reads)
-    env.secret = false
-    equal(ns.RefreshAuraDisplay(display), true)
-    equal(display.unit, "partypet1")
-    for _, host in ipairs({display.buffs, display.hots, display.debuffs}) do equal(host.unit, "partypet1") end
-    equal(display.root.shown, true)
-    equal(display.pendingUnit, false)
-    equal(ns.auraConfigPending, false)
-    equal(env.warningUnit, "partypet1")
 end)
 
 test("priests have Renew and shield slots with room for all three missing group buffs", function()
@@ -284,28 +233,6 @@ test("each native button owns icon, cooldown, duration binding and native stack 
     end
     equal(display.debuffs.groups.activeDebuffs.buttons[1].dispelBorder ~= nil, true)
     equal(display.buffs.groups.activeBuffs.buttons[1].dispelBorder, nil)
-end)
-
-test("HoT icons and countdowns stay above healing fills and markers in combat", function()
-    local ns, env, card = setup()
-    local display = env:create()
-    ns.LayoutAuraDisplay(display, 200, 64)
-    -- Prediction and marker bars are grandchildren of the health bar, and
-    -- are allocated after the aura containers by CreateCard.
-    local clip = CreateFrame("Frame", nil, card.healthBar)
-    local prediction = CreateFrame("StatusBar", nil, clip)
-    env.combat, env.secret = true, true
-    ns.RefreshAuraDisplay(display)
-    for _, container in ipairs({display.hots, display.debuffs}) do
-        equal(container:GetFrameLevel() > prediction:GetFrameLevel(), true,
-            "aura layer above health overlays")
-    end
-    for _, widget in ipairs(display.widgets) do
-        if widget.button.parent == display.hots then
-            equal(widget.button:GetFrameLevel() > prediction:GetFrameLevel(), true, "HoT icon")
-            equal(widget.duration.parent:GetFrameLevel() > prediction:GetFrameLevel(), true, "HoT countdown")
-        end
-    end
 end)
 
 test("native bottom lane leaves room for two manual missing warnings at all frame widths", function()

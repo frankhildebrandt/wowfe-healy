@@ -32,7 +32,9 @@ function ns.UpdateKnownBuffs()
     for _, key in ipairs(GetBuffKeys()) do
         local family = ns.buffFamilies[key]
         for _, spellID in ipairs(family.spellIDs) do
-            if ns.IsPlayerSpellKnown(spellID) == true then
+            local ok, known = false, nil
+            if IsPlayerSpell then ok, known = pcall(IsPlayerSpell, spellID) end
+            if ok and not ns.IsSecret(known) and known == true then
                 ns.knownBuffs[key] = true
                 break
             end

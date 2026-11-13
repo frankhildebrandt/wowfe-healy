@@ -11,7 +11,7 @@ end
 local function UpdatePending()
     ns.auraConfigPending = false
     for _, display in ipairs(displays) do
-        display.pending = display.pendingUnit or display.pendingLayout or display.pendingSettings or false
+        display.pending = display.pendingLayout or display.pendingSettings or false
         if display.pending then ns.auraConfigPending = true end
     end
 end
@@ -111,22 +111,9 @@ local function InitializeAura(display, button, debuff, size)
     display.widgets[#display.widgets + 1] = {button = button, duration = duration}
 end
 
-local function DisplayedUnit(card, fallback)
-    local unit = card.displayedUnit
-    if ns.IsSecret(unit) then return nil end
-    if unit == nil then unit = fallback end
-    if ns.IsSecret(unit) or type(unit) ~= "string" or unit == "" then return nil end
-    return unit
-end
-
-local function CreateContainer(display, unit)
-    local card = display.card
-    local container = CreateFrame("AuraContainer", nil, display.root, "CustomAuraContainerTemplate")
+local function CreateContainer(card, unit)
+    local container = CreateFrame("AuraContainer", nil, card, "CustomAuraContainerTemplate")
     container:EnableMouse(false)
-    -- Prediction fills and heal markers sit two levels above the health bar.
-    -- Reserve the next level for auras before native buttons are allocated,
-    -- so icons and countdowns remain above those overlays during combat.
-    container:SetFrameLevel(card.healthBar:GetFrameLevel() + 3)
     container:SetUnit(unit)
     return container
 end
@@ -193,21 +180,14 @@ function ns.CreateAuraDisplay(card, unit)
         return nil
     end
     if ns.IsSecret(unit) or type(unit) ~= "string" or not card or not card.healthBar then return nil end
-    unit = DisplayedUnit(card, unit)
-    if not unit then return nil end
     local profile = ns.GetClassSpells()
     if not profile then return nil end
     local buffs, expiring, threshold = CurrentOptions()
     local display = {card = card, unit = unit, widgets = {}, hotSlots = {},
         warningCapacity = ns.GetPlayerClass() == "PALADIN" and 1 or #profile.buffKeys,
         curve = WarningCurve(expiring, threshold)}
-    -- This addon-owned ancestor can hide stale native auras while a changed
-    -- displayed unit waits for access to the native containers again.
-    display.root = CreateFrame("Frame", nil, card)
-    display.root:SetAllPoints(card)
-    display.root:EnableMouse(false)
     display.warningSpace = display.warningCapacity > 0 and display.warningCapacity * SPACING + 2 or 0
-    display.buffs = CreateContainer(display, unit)
+    display.buffs = CreateContainer(card, unit)
     display.buffs:SetFlowLayoutAnchorPoint("BOTTOMLEFT")
     display.buffs:SetFlowLayoutGrowthDirection(AnchorUtil.FlowDirection.Right, AnchorUtil.FlowDirection.Up)
     display.buffs:AddAuraGroup("activeBuffs", "HELPFUL", {
@@ -217,7 +197,7 @@ function ns.CreateAuraDisplay(card, unit)
         layout = {elementWidth = ICON_SIZE, elementHeight = ICON_SIZE, elementSpacing = SPACING - ICON_SIZE},
         initializeFrame = function(button) InitializeAura(display, button, false) end,
     })
-    display.hots = CreateContainer(display, unit)
+    display.hots = CreateContainer(card, unit)
     for _, hot in ipairs(profile.indicators) do
         local spellIDs = {}
         for _, spellID in ipairs(hot.ids) do spellIDs[spellID] = true end
@@ -228,7 +208,7 @@ function ns.CreateAuraDisplay(card, unit)
             initializeFrame = function(button) InitializeAura(display, button, false, HEALTH_ICON_SIZE) end,
         })
     end
-    display.debuffs = CreateContainer(display, unit)
+    display.debuffs = CreateContainer(card, unit)
     display.debuffs:SetFlowLayoutAnchorPoint("TOPRIGHT")
     display.debuffs:SetFlowLayoutGrowthDirection(AnchorUtil.FlowDirection.Left, AnchorUtil.FlowDirection.Down)
     display.debuffs:AddAuraGroup("activeDebuffs", "HARMFUL", {
@@ -278,39 +258,21 @@ end
 
 function ns.RefreshAuraDisplay(display)
     if not display then return false end
-    ns.ClearAuraWarnings(display)
-    local unit = DisplayedUnit(display.card, display.unit)
-    if not unit then
-        display.root:Hide()
-        display.pendingUnit = true
-        UpdatePending()
-        return false
-    end
-    local unitChanged = unit ~= display.unit
-    display.pendingUnit = unitChanged
-    if unitChanged then display.root:Hide() else display.root:Show() end
+    RefreshWarnings(display)
     local buffs, expiring, threshold = CurrentOptions()
     local changed = display.appliedBuffs ~= buffs or display.appliedExpiring ~= expiring
         or display.appliedThreshold ~= threshold
-    if unitChanged or changed or display.pendingSettings or display.pendingLayout then
+    if changed or display.pendingSettings or display.pendingLayout then
         if not CanConfigure() then
-            display.pendingSettings = changed or display.pendingSettings
+            display.pendingSettings = true
             UpdatePending()
             return false
-        end
-        if unitChanged then
-            display.buffs:SetUnit(unit)
-            display.hots:SetUnit(unit)
-            display.debuffs:SetUnit(unit)
-            display.unit, display.pendingUnit = unit, false
         end
         if changed or display.pendingSettings then ApplySettings(display, buffs, expiring, threshold) end
         if display.pendingLayout and display.width then
             ns.LayoutAuraDisplay(display, display.width, display.height)
         end
     end
-    display.root:Show()
-    RefreshWarnings(display)
     UpdatePending()
     return true
 end

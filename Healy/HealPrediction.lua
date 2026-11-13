@@ -3,10 +3,6 @@ local _, ns = ...
 -- Native incoming heals remain Blizzard's responsibility. This separate strip
 -- is an estimate of our own remaining HoT ticks, learned from readable buffs.
 -- Nothing is learned from combat auras, hidden cast targets or health values.
--- Public roster identities may be refreshed in combat; restricted identities
--- are never used to associate an estimate with a unit frame.
--- Combat caches verified identities, refreshing on roster/name events and
--- incomplete reads, while bounded estimates survive temporary state changes.
 -- The shared client-verified catalog contains periodic heals only. Shields,
 -- reactive charges and direct heals remain entirely in Blizzard's native UI.
 local families = ns.periodicSpells or {}
@@ -14,12 +10,7 @@ local families = ns.periodicSpells or {}
 local learned, running, pending = {}, {}, {}
 local owners, names, scanned = {}, {}, {}
 local widgets, nextRosterRead, nextSpellRead = {}, 0, 0
-local rosterDirty, spellRefreshPending = true, false
 local filter = "HELPFUL|PLAYER"
-local rosterUnits, rosterTokens = {"player"}, {}
-for index = 1, 4 do rosterUnits[#rosterUnits + 1] = "party" .. index end
-for index = 1, 40 do rosterUnits[#rosterUnits + 1] = "raid" .. index end
-for _, unit in ipairs(rosterUnits) do rosterTokens[unit] = true end
 
 local function Secret(value)
     return issecretvalue and issecretvalue(value) or false
@@ -57,39 +48,31 @@ local function Enabled()
     return profile ~= nil and profile.hasPeriodicHealing == true
 end
 
-local function ReadableName(name)
-    return not Secret(name) and type(name) == "string" and name ~= "" and name ~= UNKNOWNOBJECT
-end
-
 local function AddName(name, owner)
-    if not ReadableName(name) then return end
+    if Secret(name) or type(name) ~= "string" or name == "" then return end
     if names[name] == nil or names[name] == owner then names[name] = owner
     else names[name] = false end -- A same-name player must never get another's HoT.
 end
 
 local function ReadRoster(now)
-    if now < nextRosterRead or (InCombatLockdown() and not rosterDirty) then return end
+    if InCombatLockdown() or now < nextRosterRead then return end
     nextRosterRead = now + 1
-    rosterDirty = false
     owners, names = {}, {}
-    for _, unit in ipairs(rosterUnits) do
-        local exists = BooleanQuery(UnitExists, unit)
-        if exists == nil then rosterDirty = true end
-        if exists then
+    local units = {"player"}
+    for index = 1, 4 do units[#units + 1] = "party" .. index end
+    for index = 1, 40 do units[#units + 1] = "raid" .. index end
+    for _, unit in ipairs(units) do
+        if BooleanQuery(UnitExists, unit) then
             local ok, guid = pcall(UnitGUID, unit)
             if ok and not Secret(guid) and type(guid) == "string" and guid ~= "" then
                 owners[unit] = guid
                 local nameOK, name, realm = pcall(UnitName, unit)
-                if nameOK and ReadableName(name) then
+                if nameOK and not Secret(name) and type(name) == "string" then
                     AddName(name, guid)
                     if not Secret(realm) and type(realm) == "string" and realm ~= "" then
                         AddName(name .. "-" .. realm, guid)
                     end
-                else
-                    rosterDirty = true
                 end
-            else
-                rosterDirty = true
             end
         end
     end
@@ -148,14 +131,15 @@ local function DescriptionValues(text)
 end
 
 local function LearnDescriptions(now)
-    if now < nextSpellRead then return end
+    if InCombatLockdown() or now < nextSpellRead then return end
     nextSpellRead = now + 30
-    if not C_Spell or not C_Spell.GetSpellDescription then
+    if not C_Spell or not C_Spell.GetSpellDescription or not IsPlayerSpell then
         nextSpellRead = now + 1
         return
     end
     for spellID in pairs(families) do
-        if ns.IsPlayerSpellKnown(spellID) == true
+        local ok, known = pcall(IsPlayerSpell, spellID)
+        if ok and not Secret(known) and known == true
             and not (learned[spellID] and learned[spellID].fromAura) then
             local textOK, text = pcall(C_Spell.GetSpellDescription, spellID)
             if textOK then
@@ -232,38 +216,23 @@ local function ScanUnit(unit, now)
     running[owner] = nil -- Truncated lists must never preserve a stale estimate.
 end
 
--- Delayed descriptions fill in a confirmed application without restarting it.
-local function ResolveEstimate(record)
-    if record.expiration then return true end
-    local info = learned[record.spellID]
-    if not info then return false end
-    record.amount, record.interval, record.total = info.amount, info.interval, info.total
-    record.duration, record.expiration = info.duration, record.applied + info.duration
-    return true
-end
-
 local function Remaining(unit, now)
     local owner = owners[unit]
     local records = owner and running[owner]
     if not records then return 0 end
-    local dead, connected = BooleanQuery(UnitIsDeadOrGhost, unit), BooleanQuery(UnitIsConnected, unit)
-    if dead == true or connected == false
-        or (not InCombatLockdown() and (dead ~= false or connected ~= true)) then
+    if BooleanQuery(UnitIsDeadOrGhost, unit) ~= false
+        or BooleanQuery(UnitIsConnected, unit) ~= true then
         running[owner] = nil
         return 0
     end
     local total = 0
     for family, record in pairs(records) do
-        if not ResolveEstimate(record) then
-            if now - record.applied > 120 then records[family] = nil end
+        local left = record.expiration - now
+        if left <= 0 then records[family] = nil
+        elseif record.amount then
+            total = total + record.amount * math.ceil(left / record.interval - 0.000001)
         else
-            local left = record.expiration - now
-            if left <= 0 then records[family] = nil
-            elseif record.amount then
-                total = total + record.amount * math.ceil(left / record.interval - 0.000001)
-            else
-                total = total + record.total * math.min(1, left / record.duration)
-            end
+            total = total + record.total * math.min(1, left / record.duration)
         end
     end
     return total
@@ -310,9 +279,9 @@ function ns.RefreshHealPrediction(card)
     local displayed = card.displayedUnit
     if Secret(displayed) or (displayed and displayed ~= unit) then widget.clip:Hide(); return end
     local now = GetTime()
-    ReadRoster(now)
-    LearnDescriptions(now)
     if not InCombatLockdown() then
+        ReadRoster(now)
+        LearnDescriptions(now)
         if now >= (scanned[unit] or 0) then ScanUnit(unit, now) end
     end
     local amount = Remaining(unit, now)
@@ -335,39 +304,16 @@ function ns.ClearHealPredictions()
 end
 
 function ns.HandleHealPredictionEvent(event, ...)
-    if event == "PLAYER_ENTERING_WORLD" then
+    if event == "PLAYER_ENTERING_WORLD" or event == "GROUP_ROSTER_UPDATE" then
         ns.ClearHealPredictions()
         owners, names, nextRosterRead = {}, {}, 0
-        rosterDirty = true
-    elseif event == "GROUP_ROSTER_UPDATE" then
-        -- HoTs and in-flight casts belong to GUIDs, not party/raid positions.
-        -- Rebind before rendering; unreadable or replaced units receive no
-        -- estimate, while unchanged members retain their original expiry.
-        scanned, nextRosterRead = {}, 0
-        rosterDirty = true
-        ReadRoster(GetTime())
-    elseif event == "UNIT_NAME_UPDATE" then
-        local unit = ...
-        if not Secret(unit) and type(unit) == "string" and rosterTokens[unit] then
-            rosterDirty, nextRosterRead = true, 0
-            ReadRoster(GetTime())
-        end
-    elseif event == "SPELLS_CHANGED" and InCombatLockdown() then
-        -- Shapeshifts and temporary spell-list updates do not remove HoTs.
-        -- Keep the combat model and relearn it when readable scans resume.
-        spellRefreshPending = true
     elseif event == "PLAYER_EQUIPMENT_CHANGED" or event == "PLAYER_TALENT_UPDATE" or event == "SPELLS_CHANGED" then
         ns.ClearHealPredictions()
         learned, nextSpellRead = {}, 0
-        spellRefreshPending = false
     elseif event == "SPELL_TEXT_UPDATE" then
         nextSpellRead = 0
     elseif event == "PLAYER_REGEN_ENABLED" then
         scanned, nextRosterRead = {}, 0
-        rosterDirty = true
-        if spellRefreshPending then
-            learned, nextSpellRead, spellRefreshPending = {}, 0, false
-        end
     elseif event == "UNIT_AURA" then
         local unit = ...
         if not Secret(unit) and type(unit) == "string" then scanned[unit] = nil end
@@ -383,7 +329,7 @@ function ns.HandleHealPredictionEvent(event, ...)
             if now - cast.sent > 10 then pending[guid] = nil end
         end
         local owner = names[target]
-        if owner then
+        if owner and learned[spellID] then
             pending[castGUID] = {owner = owner, spellID = spellID, sent = now}
         end
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" and Enabled() then
@@ -392,12 +338,13 @@ function ns.HandleHealPredictionEvent(event, ...)
         if unit ~= "player" or type(castGUID) ~= "string" or not Number(spellID) then return end
         local cast = pending[castGUID]
         pending[castGUID] = nil
+        local info = learned[spellID]
         local now = GetTime()
-        if cast and cast.spellID == spellID and now - cast.sent <= 10 then
+        if cast and cast.spellID == spellID and info and now - cast.sent <= 10 then
             running[cast.owner] = running[cast.owner] or {}
-            local record = {spellID = spellID, applied = now}
-            ResolveEstimate(record)
-            running[cast.owner][families[spellID]] = record
+            running[cast.owner][families[spellID]] = {amount = info.amount,
+                interval = info.interval, total = info.total, duration = info.duration,
+                expiration = now + info.duration}
         end
     elseif event == "UNIT_SPELLCAST_FAILED" or event == "UNIT_SPELLCAST_INTERRUPTED" then
         local unit, castGUID = ...

@@ -44,7 +44,6 @@ local function setup(class, customizeCatalog)
         function item:GetWidth() return self.width or 188 end
         return item
     end
-    UNKNOWNOBJECT = "Unknown"
     GetTime = function() return env.now end
     InCombatLockdown = function() return env.combat end
     issecretvalue = function(value) return env.secret[value] == true end
@@ -53,8 +52,9 @@ local function setup(class, customizeCatalog)
     UnitIsVisible = function(unit) return env.units[unit] and env.units[unit].invisible ~= true or false end
     UnitIsConnected = function(unit) return env.units[unit] and env.units[unit].connected or false end
     UnitIsDeadOrGhost = function(unit) return env.units[unit] and env.units[unit].dead == true or false end
-    UnitGUID = function(unit) return env.units[unit] and env.units[unit].guid end
+    UnitGUID = function(unit) assert(not env.combat); return env.units[unit] and env.units[unit].guid end
     UnitName = function(unit)
+        assert(not env.combat)
         local who = env.units[unit]
         if who then return who.name, who.realm end
     end
@@ -64,9 +64,9 @@ local function setup(class, customizeCatalog)
     end
     UnitHealth = function() error("health arithmetic must remain native") end
     UnitHealthMax = function() return env.maximum end
-    IsPlayerSpell = nil
-    C_SpellBook = {IsSpellKnown = function(id) return env.known[id] == true end}
+    IsPlayerSpell = function(id) assert(not env.combat); return env.known[id] == true end
     C_Spell = {GetSpellDescription = function(id)
+        assert(not env.combat, "spell descriptions read in combat")
         env.descriptionQueries = env.descriptionQueries + 1
         return env.descriptions[id]
     end}
@@ -167,56 +167,6 @@ test("a learned English spell description supports the first own combat cast", f
     equal(env.widget.clip.shown, true)
     env.now = env.now + 3
     near(env:refresh(), 90)
-end)
-
-test("modern spellbook supports the first combat HoT without deprecated globals", function()
-    local _, env = setup()
-    IsPlayerSpell = nil
-    C_SpellBook = {IsSpellKnown = function(id) return env.known[id] == true end}
-    env:learn()
-    env:cast()
-    equal(env:refresh(), 120)
-    equal(env.widget.clip.shown, true)
-end)
-
-test("older clients can still learn HoTs through the legacy spellbook fallback", function()
-    local _, env = setup()
-    C_SpellBook = nil
-    IsPlayerSpell = function(id) return env.known[id] == true end
-    env:learn()
-    env:cast()
-    equal(env:refresh(), 120)
-    equal(env.widget.clip.shown, true)
-end)
-
-test("spell text loaded during combat supports a confirmed HoT without aura reads", function()
-    local ns, env = setup()
-    env.descriptions[774] = nil
-    env:learn()
-    local queries = env.queries
-    env.descriptions[774] = "Heals the target for 180 over 12 sec."
-    ns.HandleHealPredictionEvent("SPELL_TEXT_UPDATE", 774)
-    env:cast()
-    equal(env:refresh(), 180)
-    equal(env.widget.clip.shown, true)
-    equal(env.queries, queries)
-end)
-
-test("a confirmed HoT waits for delayed text without restarting its application time", function()
-    local ns, env = setup()
-    env.descriptions[774] = nil
-    env:learn()
-    env:cast()
-    env:refresh()
-    equal(env.widget.clip.shown, false)
-    env.now = 103
-    env.descriptions[774] = "Heals the target for 120 over 12 sec."
-    ns.HandleHealPredictionEvent("SPELL_TEXT_UPDATE", 774)
-    near(env:refresh(), 90)
-    equal(env.widget.clip.shown, true)
-    env.now = 112
-    env:refresh()
-    equal(env.widget.clip.shown, false, "text loading must not extend the HoT")
 end)
 
 test("Regrowth learns only its periodic portion, excluding its direct heal", function()
@@ -439,7 +389,7 @@ test("a secret maximum is forwarded to native range setter without Lua math", fu
     equal(env.widget.clip.clips, true, "native clipping prevents overflow")
 end)
 
-test("combat refresh and events query no auras or tooltips", function()
+test("combat refresh and events query no auras, tooltips, names or spell descriptions", function()
     local ns, env = setup()
     env:learn()
     local queries, tooltips = env.queries, env.tooltipQueries
@@ -629,175 +579,28 @@ test("death or disconnect discards estimates rather than reviving them later", f
     end
 end)
 
-test("unchanged roster updates in combat preserve running HoTs and permit renewal", function()
+test("roster changes in combat clear owner mappings before slots are reused", function()
     local ns, env = setup()
     env:learn()
     env:cast()
-    equal(env:refresh(), 120)
-    env.now = 103
+    env:refresh()
     ns.HandleHealPredictionEvent("GROUP_ROSTER_UPDATE")
-    near(env:refresh(), 90)
-    equal(env.widget.clip.shown, true)
-    env:cast(774, "Target", "renewal")
-    equal(env:refresh(), 120)
-end)
-
-test("combat roster changes follow the owner rather than a recycled party slot", function()
-    local ns, env = setup()
-    env:learn()
+    equal(env.widget.clip.shown, false)
     env:cast()
-    env.units.party1, env.units.party2 = env.units.party2, env.units.party1
-    ns.HandleHealPredictionEvent("GROUP_ROSTER_UPDATE")
     env:refresh()
     equal(env.widget.clip.shown, false)
-    env.card.healyUnit, env.card.displayedUnit = "party2", "party2"
-    equal(env:refresh(), 120)
-    equal(env.widget.clip.shown, true)
 end)
 
-test("a roster update between cast sent and success keeps the verified target", function()
-    local ns, env = setup()
-    env:learn()
-    ns.HandleHealPredictionEvent("UNIT_SPELLCAST_SENT", "player", "Target", "cast", 774)
-    ns.HandleHealPredictionEvent("GROUP_ROSTER_UPDATE")
-    ns.HandleHealPredictionEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 774)
-    equal(env:refresh(), 120)
-    equal(env.widget.clip.shown, true)
-end)
-
-test("secret combat roster identities hide forecasts and recover only with readable identities", function()
-    local ns, env = setup()
-    env:learn()
-    env:cast()
-    local token = setmetatable({}, {__tostring = function() error("secret identity") end})
-    env.secret[token] = true
-    env.units.party1.guid = token
-    ns.HandleHealPredictionEvent("GROUP_ROSTER_UPDATE")
-    env:refresh()
-    equal(env.widget.clip.shown, false)
-    env.units.party1.guid, env.now = "friend", 101
-    equal(env:refresh(), 110)
-    equal(env.widget.clip.shown, true)
-end)
-
-test("a replacement member cannot inherit an estimate when combat identities become readable", function()
-    local ns, env = setup()
-    env:learn()
-    env:cast()
-    UnitGUID = function() error("identity unavailable") end
-    ns.HandleHealPredictionEvent("GROUP_ROSTER_UPDATE")
-    env:refresh()
-    equal(env.widget.clip.shown, false)
-    env.units.party1.guid, env.now = "replacement", 101
-    UnitGUID = function(unit) return env.units[unit] and env.units[unit].guid end
-    env:refresh()
-    equal(env.widget.clip.shown, false)
-    env:cast(774, "Target", "new-member")
-    equal(env:refresh(), 120)
-    equal(env.widget.clip.shown, true)
-end)
-
-test("a name-cache event resolves an initially unknown group target during combat", function()
-    local ns, env = setup()
-    env.units.party1.name = UNKNOWNOBJECT
-    env:learn()
-    env.units.party1.name = "Target"
-    ns.HandleHealPredictionEvent("UNIT_NAME_UPDATE", "party1")
-    env:cast()
-    equal(env:refresh(), 120)
-    equal(env.widget.clip.shown, true)
-end)
-
-test("a name-cache event retries a previously missing GUID before the roster throttle expires", function()
-    local ns, env = setup()
-    env.units.party1.guid, env.units.party1.name = nil, ""
-    env:learn()
-    env.units.party1.guid, env.units.party1.name = "friend", "Target"
-    ns.HandleHealPredictionEvent("UNIT_NAME_UPDATE", "party1")
-    env:cast()
-    equal(env:refresh(), 120)
-    equal(env.widget.clip.shown, true)
-end)
-
-test("a missing name is retried during combat even without a cache event", function()
-    local ns, env = setup()
-    env.units.party1.name = ""
-    env:learn()
-    env.units.party1.name, env.now = "Target", 101
-    env:cast()
-    equal(env:refresh(), 120)
-    equal(env.widget.clip.shown, true)
-end)
-
-test("combat uses cached identities until an actual roster update invalidates them", function()
-    local _, env = setup()
-    env:learn()
-    env:cast()
-    UnitGUID = function() error("identity temporarily unavailable") end
-    UnitName = function() error("name temporarily unavailable") end
-    env.now = 103
-    near(env:refresh(), 90)
-    equal(env.widget.clip.shown, true)
-    env:cast(774, "Target", "refresh")
-    equal(env:refresh(), 120)
-    equal(env.widget.clip.shown, true)
-end)
-
-test("unknown combat life and connection states do not erase a bounded estimate", function()
-    local _, env = setup()
-    env:learn()
-    env:cast()
-    local token = {}
-    env.secret[token] = true
-    UnitIsDeadOrGhost = function() return token end
-    UnitIsConnected = function() error("connection unavailable") end
-    env.now = 103
-    near(env:refresh(), 90)
-    equal(env.widget.clip.shown, true)
-    env.now = 112
-    env:refresh()
-    equal(env.widget.clip.shown, false, "cached estimates still expire")
-end)
-
-test("combat spell-list changes retain learned amounts and confirmed renewals", function()
-    local ns, env = setup()
-    env:learn()
-    env:cast()
-    env.now = 103
-    ns.HandleHealPredictionEvent("SPELLS_CHANGED")
-    near(env:refresh(), 90)
-    equal(env.widget.clip.shown, true)
-    env:cast(774, "Target", "refresh")
-    equal(env:refresh(), 120)
-    equal(env.widget.clip.shown, true)
-end)
-
-test("combat cache reconciles removed HoTs and changed spell amounts after combat", function()
-    local ns, env = setup()
-    env:learn()
-    env:cast()
-    ns.HandleHealPredictionEvent("SPELLS_CHANGED")
-    env.descriptions[774] = "Heals the target for 240 over 12 sec."
-    env.combat = false
-    ns.HandleHealPredictionEvent("PLAYER_REGEN_ENABLED")
-    env:refresh()
-    equal(env.widget.clip.shown, false, "absent actual aura removes the combat estimate")
-    env.combat = true
-    env:cast(774, "Target", "new-combat")
-    equal(env:refresh(), 240, "descriptions are relearned after combat")
-end)
-
-test("gear changes discard stale amounts and permit fresh public text in combat", function()
+test("gear changes invalidate learned amounts until a fresh OOC learning pass", function()
     local ns, env = setup()
     env:learn()
     ns.HandleHealPredictionEvent("PLAYER_EQUIPMENT_CHANGED")
-    env.descriptions[774] = nil
     env:cast()
     env:refresh()
     equal(env.widget.clip.shown, false)
-    env.descriptions[774] = "Heals the target for 240 over 12 sec."
-    ns.HandleHealPredictionEvent("SPELL_TEXT_UPDATE", 774)
+    env.combat, env.descriptions[774] = false, "Heals the target for 240 over 12 sec."
     env:refresh()
+    env.combat = true
     env:cast()
     equal(env:refresh(), 240)
 end)

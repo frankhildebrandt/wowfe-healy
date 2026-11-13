@@ -126,7 +126,7 @@ local predictionEvents = {
     UNIT_SPELLCAST_SENT = true, UNIT_SPELLCAST_SUCCEEDED = true,
     UNIT_SPELLCAST_FAILED = true, UNIT_SPELLCAST_INTERRUPTED = true,
     UNIT_AURA = true, PLAYER_EQUIPMENT_CHANGED = true, PLAYER_TALENT_UPDATE = true,
-    SPELL_TEXT_UPDATE = true, UNIT_NAME_UPDATE = true,
+    SPELL_TEXT_UPDATE = true,
 }
 for event in pairs(predictionEvents) do events:RegisterEvent(event) end
 

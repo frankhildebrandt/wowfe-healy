@@ -536,20 +536,6 @@ test("roster events schedule discovery and a buff refresh on the next health tic
     equal(env.refreshes[1], true)
 end)
 
-test("name-cache events reach prediction without rebuilding protected frames", function()
-    local ns, env = setup()
-    env:initialize()
-    equal(env.events.registered.UNIT_NAME_UPDATE, true)
-    local sizes, clears = env.sizeApplications, env.clears
-    env.combat = true
-    env:dispatch("UNIT_NAME_UPDATE", "party1")
-    local last = env.predictionEvents[#env.predictionEvents]
-    equal(last[1], "UNIT_NAME_UPDATE")
-    equal(last[2], "party1")
-    equal(env.sizeApplications, sizes)
-    equal(env.clears, clears)
-end)
-
 test("spellbook events update learned-buff families", function()
     local ns, env = setup()
     env:initialize()

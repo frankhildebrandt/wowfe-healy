@@ -54,9 +54,6 @@ local function RefreshVehicle(card)
     -- This native helper changes the displayed token/attribute and unit event
     -- registrations, but does not call UpdateAll or UpdateHealPrediction.
     Call(CompactUnitFrame_UpdateInVehicle, card)
-    if card.auraDisplay and ns.RefreshAuraDisplay then
-        ns.RefreshAuraDisplay(card.auraDisplay)
-    end
     card.healyVehiclePending = false
 end
 
