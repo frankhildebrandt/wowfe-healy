@@ -54,8 +54,12 @@ local function AddName(name, owner)
     else names[name] = false end -- A same-name player must never get another's HoT.
 end
 
+-- Maps group unit tokens to GUIDs and cast-target names to GUIDs. Party and
+-- raid identities stay readable in combat (SecretWhenUnitIdentityRestricted
+-- only hides non-group units), so this also runs during combat. Secret
+-- identities, e.g. player names in PvP, are skipped and never attributed.
 local function ReadRoster(now)
-    if InCombatLockdown() or now < nextRosterRead then return end
+    if now < nextRosterRead then return end
     nextRosterRead = now + 1
     owners, names = {}, {}
     local units = {"player"}
@@ -279,8 +283,8 @@ function ns.RefreshHealPrediction(card)
     local displayed = card.displayedUnit
     if Secret(displayed) or (displayed and displayed ~= unit) then widget.clip:Hide(); return end
     local now = GetTime()
+    ReadRoster(now)
     if not InCombatLockdown() then
-        ReadRoster(now)
         LearnDescriptions(now)
         if now >= (scanned[unit] or 0) then ScanUnit(unit, now) end
     end
@@ -304,9 +308,13 @@ function ns.ClearHealPredictions()
 end
 
 function ns.HandleHealPredictionEvent(event, ...)
-    if event == "PLAYER_ENTERING_WORLD" or event == "GROUP_ROSTER_UPDATE" then
+    if event == "PLAYER_ENTERING_WORLD" then
         ns.ClearHealPredictions()
         owners, names, nextRosterRead = {}, {}, 0
+    elseif event == "GROUP_ROSTER_UPDATE" then
+        -- Running HoTs are keyed by GUID and survive slot reuse; only the
+        -- unit and name mappings must be re-read before the next lookup.
+        owners, names, scanned, nextRosterRead = {}, {}, {}, 0
     elseif event == "PLAYER_EQUIPMENT_CHANGED" or event == "PLAYER_TALENT_UPDATE" or event == "SPELLS_CHANGED" then
         ns.ClearHealPredictions()
         learned, nextSpellRead = {}, 0

@@ -52,11 +52,17 @@ local function setup(class, customizeCatalog)
     UnitIsVisible = function(unit) return env.units[unit] and env.units[unit].invisible ~= true or false end
     UnitIsConnected = function(unit) return env.units[unit] and env.units[unit].connected or false end
     UnitIsDeadOrGhost = function(unit) return env.units[unit] and env.units[unit].dead == true or false end
-    UnitGUID = function(unit) assert(not env.combat); return env.units[unit] and env.units[unit].guid end
+    -- Group identities are readable in combat; env.secretIdentity models PvP secrecy.
+    local function identity(value)
+        if not env.secretIdentity or value == nil then return value end
+        local token = {}
+        env.secret[token] = true
+        return token
+    end
+    UnitGUID = function(unit) return identity(env.units[unit] and env.units[unit].guid) end
     UnitName = function(unit)
-        assert(not env.combat)
         local who = env.units[unit]
-        if who then return who.name, who.realm end
+        if who then return identity(who.name), identity(who.realm) end
     end
     UnitClass = function(unit)
         equal(unit, "player")
@@ -389,7 +395,7 @@ test("a secret maximum is forwarded to native range setter without Lua math", fu
     equal(env.widget.clip.clips, true, "native clipping prevents overflow")
 end)
 
-test("combat refresh and events query no auras, tooltips, names or spell descriptions", function()
+test("combat refresh and events query no auras, tooltips or spell descriptions", function()
     local ns, env = setup()
     env:learn()
     local queries, tooltips = env.queries, env.tooltipQueries
@@ -579,13 +585,44 @@ test("death or disconnect discards estimates rather than reviving them later", f
     end
 end)
 
-test("roster changes in combat clear owner mappings before slots are reused", function()
+test("roster changes in combat keep running HoTs of members who stay", function()
     local ns, env = setup()
     env:learn()
     env:cast()
-    env:refresh()
     ns.HandleHealPredictionEvent("GROUP_ROSTER_UPDATE")
-    equal(env.widget.clip.shown, false)
+    env.now = env.now + 3
+    near(env:refresh(), 90)
+    equal(env.widget.clip.shown, true)
+end)
+
+test("roster changes in combat still track new casts", function()
+    local ns, env = setup()
+    env:learn()
+    ns.HandleHealPredictionEvent("GROUP_ROSTER_UPDATE")
+    env:cast()
+    equal(env:refresh(), 120)
+end)
+
+test("roster changes in combat remap reused unit slots to the new member", function()
+    local ns, env = setup()
+    env:learn()
+    env:cast()
+    env.units.party1 = {guid = "newcomer", name = "Newcomer", connected = true}
+    ns.HandleHealPredictionEvent("GROUP_ROSTER_UPDATE")
+    env:refresh()
+    equal(env.widget.clip.shown, false, "the previous member's HoT must not move to the reused slot")
+    env:cast(774, "Target", "stale")
+    env:refresh()
+    equal(env.widget.clip.shown, false, "a departed member's name must no longer resolve")
+    env:cast(774, "Newcomer", "fresh")
+    equal(env:refresh(), 120)
+end)
+
+test("secret identities after a combat roster change never attribute casts", function()
+    local ns, env = setup()
+    env:learn()
+    env.secretIdentity = true
+    ns.HandleHealPredictionEvent("GROUP_ROSTER_UPDATE")
     env:cast()
     env:refresh()
     equal(env.widget.clip.shown, false)
