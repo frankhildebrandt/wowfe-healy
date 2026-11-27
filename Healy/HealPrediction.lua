@@ -58,6 +58,14 @@ end
 -- raid identities stay readable in combat (SecretWhenUnitIdentityRestricted
 -- only hides non-group units), so this also runs during combat. Secret
 -- identities, e.g. player names in PvP, are skipped and never attributed.
+-- Cast targets name cross-realm members as "Name-Realm" or, in Forever's
+-- UNIT_SPELLCAST_SENT payload, "Name Realm". Character names cannot contain
+-- spaces, so neither form can collide with another member's bare name.
+local function AddRealmNames(name, realm, owner)
+    AddName(name .. "-" .. realm, owner)
+    AddName(name .. " " .. realm, owner)
+end
+
 local function ReadRoster(now)
     if now < nextRosterRead then return end
     nextRosterRead = now + 1
@@ -74,7 +82,7 @@ local function ReadRoster(now)
                 if nameOK and not Secret(name) and type(name) == "string" then
                     AddName(name, guid)
                     if not Secret(realm) and type(realm) == "string" and realm ~= "" then
-                        AddName(name .. "-" .. realm, guid)
+                        AddRealmNames(name, realm, guid)
                     end
                 end
             end
@@ -127,6 +135,8 @@ local function DescriptionValues(text)
         duration, total = text:match("im%s+verlauf%s+von%s+(%d+)%s+sek[%.,]*%s+um%s+weitere%s+(%d+)")
         if not total then duration, total = text:match("im%s+verlauf%s+von%s+(%d+)%s+sek[%.,]*%s+um%s+(%d+)") end
         if not total then total, duration = text:match("(%d+)%s+gesundheit%s+im%s+verlauf%s+von%s+(%d+)%s+sek") end
+        -- Forever 1.60: "Heilt beim Ziel 12 Sek. lang 49 Punkt(e) Schaden."
+        if not total then duration, total = text:match("(%d+)%s+sek[%.,]*%s+lang%s+(%d+)") end
     end
     total, duration = tonumber(total), tonumber(duration)
     if Number(total) and total > 0 and Number(duration) and duration > 0 then
