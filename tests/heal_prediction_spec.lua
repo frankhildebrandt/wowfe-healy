@@ -194,6 +194,33 @@ test("German Rejuvenation and Regrowth spell descriptions are learned", function
     equal(env:refresh(), 260)
 end)
 
+test("Forever German Rejuvenation description with 'Sek. lang' is learned", function()
+    local _, env = setup()
+    env.known[1058] = true
+    env.descriptions[1058] = "Heilt beim Ziel 12 Sek. lang 49 Punkt(e) Schaden."
+    env:learn()
+    env:cast(1058)
+    equal(env:refresh(), 49)
+end)
+
+test("cross-realm cast targets written as 'Name Realm' resolve to the member", function()
+    local _, env = setup()
+    env:learn()
+    env:cast(774, "Target Realm")
+    equal(env:refresh(), 120)
+end)
+
+test("a same-name member blocks the bare name but not the space-separated realm form", function()
+    local _, env = setup()
+    env.units.party2.name, env.units.party2.realm = "Target", "Elsewhere"
+    env:learn()
+    env:cast(774, "Target", "ambiguous")
+    env:refresh()
+    equal(env.widget.clip.shown, false)
+    env:cast(774, "Target Realm", "exact")
+    equal(env:refresh(), 120)
+end)
+
 test("Rejuvenation rank eleven is tracked", function()
     local _, env = setup()
     env.known[25299] = true

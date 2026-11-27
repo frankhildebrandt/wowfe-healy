@@ -3,7 +3,7 @@
 ## Notes: Dedicated party and raid healing frames with buffs and reminders.
 ## Notes-deDE: Gruppen- und Raidfenster mit Buffs und Heilprognose für Druiden, Paladine, Priester und Schamanen.
 ## Author: wowfe-healy
-## Version: 0.7.0
+## Version: 0.7.1
 ## Dependencies: Blizzard_UnitFrame, Blizzard_AuraContainer
 ## SavedVariables: HealyDB
 
