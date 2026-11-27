@@ -405,7 +405,7 @@ end)
 
 test("incoming native healing is independent of HoT estimation and class-specific options", function()
     local ns, env = setup()
-    ns.db = {hotPrediction = false, healMarkers = false}
+    ns.db = {hotPrediction = false}
     ns.GetClassSpells = function() return {hasPeriodicHealing = false} end
     local w = env:create(); env:layout(); env:refresh()
     equal(w.clip.shown, true); equal(w.mine.nativeValue, 150)

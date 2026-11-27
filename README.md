@@ -4,7 +4,9 @@
 
 Ein Heiler-Addon für **WoW: Forever 1.60.1**, Interface-Version **16001**, für **Druiden, Paladine, Priester und Schamanen**. Healy zeigt eigene Gruppen- und Raidfenster mit einer breiten Namenszeile, Lebens- und Ressourcenbalken sowie Buffs und Klassenhinweisen.
 
-**Stand: 0.6.2, HoT-Prognose übersteht Gruppenwechsel im Kampf.** Bisher löschte ein Gruppen- oder Raidwechsel im Kampf alle türkisen HoT-Schätzungen bis Kampfende. Healy liest die weiterhin lesbaren Gruppenidentitäten nun auch im Kampf neu ein; laufende HoTs bleiben ihrem Mitglied zugeordnet. Für 0.6.2 genügt ein `/reload`.
+**Stand: 0.7.0, Heilschwellen entfernt.** Die goldenen Heilschwellen der Aktionsleiste lernten ihre Durchschnittswerte aus dem Combat-Log. Forever stellt Combat-Log-Ereignisdaten Addons nicht mehr zur Verfügung (`GetCurrentEventInfo` nur noch in `C_CombatLogSecure` für Blizzard-Code), daher wurde nie ein Wert gelernt und keine Markierung angezeigt. Funktion, Einstellung und gespeicherte `healSamples` werden entfernt; beim Laden räumt Healy die alten Daten aus `HealyDB` auf.
+
+**0.6.2, HoT-Prognose übersteht Gruppenwechsel im Kampf.** Bisher löschte ein Gruppen- oder Raidwechsel im Kampf alle türkisen HoT-Schätzungen bis Kampfende. Healy liest die weiterhin lesbaren Gruppenidentitäten nun auch im Kampf neu ein; laufende HoTs bleiben ihrem Mitglied zugeordnet. Für 0.6.2 genügt ein `/reload`.
 
 **0.6.1, mit korrigierter Heilungsvorhersage.** Die WoW-Konsole zeigte einen ständig wiederholten Vergleich geheimer maximaler Lebenspunkte in der älteren `CompactUnitFrame_UpdateHealPrediction`-Routine. Healy verwendet nun eigene Aktualisierungen pro Karte und übergibt Heilungs-/Schildwerte vom nativen Heilungsrechner direkt an Statusbalken. Die alten Blizzard-UpdateAll-/Prediction-Pfade werden auf den Healy-Karten nicht mehr aufgerufen. Logik und Zustandswechsel werden automatisiert geprüft; ein erneuter Test dieser Korrektur im laufenden Client steht noch aus.
 
@@ -15,7 +17,6 @@ Ein Heiler-Addon für **WoW: Forever 1.60.1**, Interface-Version **16001**, für
 - **Aktive Buffs auch im Kampf:** Native `CustomAuraContainer` zeichnen hilfreiche Auren aller Klassen mit Restzeiten und Stapeln, ohne dass Healy geheime Auradaten auswertet. Die einzeilige Auswahl passt sich der Kartenbreite an; rechts bleibt Platz für eigene Fehlhinweise. Weitere Buffs werden bei Platzmangel nicht angezeigt.
 - **Eigene HoTs und Schutzzauber:** Feste Plätze links im Lebensbalken zeigen Verjüngung/Nachwachsen beim Druiden, Erneuerung/Machtwort: Schild beim Priester, Springflut beim Schamanen und Schutzsegen/Freiheitssegen beim Paladin. Native Symbole und Countdowns aktualisieren sich auch im Kampf; Debuffs stehen getrennt rechts.
 - **HoT-Heilprognose:** Ein türkisfarbener Streifen schätzt die verbleibende eigene Heilung durch Verjüngung, Nachwachsen, Erneuerung oder Springflut. Direkte Heilanteile von Nachwachsen und Springflut werden dabei nicht nochmals als HoT gezählt. Der Streifen beginnt am aktuellen Lebensstand und endet spätestens am Balkenrand. Vom Client gemeldete eingehende Heilungen aller vier Klassen bleiben separat grün. Die Schätzung verwendet lesbare deutsche/englische Zauberbeschreibungen beziehungsweise eigene Aura-Tooltips und bestätigte eigene Zauber. Nicht lesbare oder mehrdeutige Daten erzeugen keinen Prognosewert. Ein im Kampf entfernter HoT kann bis zum erwarteten Ablauf weiter in die Schätzung eingehen; nach Kampfende wird abgeglichen. Gruppen- und Raidwechsel im Kampf unterbrechen die Schätzung nicht: Gruppenidentitäten bleiben lesbar, laufende HoTs bleiben ihrem Mitglied zugeordnet, und neu belegte Plätze übernehmen keine fremden Werte. Schilde und Totemauslösungen werden nicht als berechenbare HoT-Restheilung behandelt; Paladine nutzen die native Anzeige eingehender Heilung.
-- **Gelernte Heilschwellen:** Für Heilzauber auf deinen Aktionsleisten lernt Healy die durchschnittliche Heilung je Anwendung aus eigenen, zuordenbaren Heilereignissen. Kritische Heilung und Overheal zählen mit; verschiedene Zauberränge bleiben getrennt. Eine goldene Linie mit Zaubersymbol markiert **maximales Leben minus durchschnittliche Heilung**. Liegt das aktuelle Leben links davon, ist mindestens diese durchschnittliche Heilmenge frei. Beispiel: Bei 1.000 maximalem Leben und 300 durchschnittlicher Heilung steht die Markierung bei 700 Leben. Duplikate auf mehreren Leisten erscheinen einmal; Makros werden berücksichtigt, wenn der Client ihren Zauber auflösen kann. Schilde, Wiederbelebungen und nicht zuordenbare Auslösungen erzeugen keine Heilmarkierung.
 - **Druidenbuffs:** Orange Symbole mit **!** erinnern an fehlendes Mal / Gabe der Wildnis und Dornen. Gabe erfüllt dieselbe Prüfung wie Mal. Dornen wird standardmäßig nur bei zugewiesenen Tanks geprüft.
 - **Priesterbuffs:** Fehlende Seelenstärke, Göttlicher Wille und Schattenschutz erhalten eigene Hinweise. Die jeweiligen Gebete erfüllen dieselbe Prüfung wie Einzelbuffs.
 - **Paladinsegen:** Die Konfiguration wählt Macht, Weisheit, Könige oder Automatisch. Automatisch erwartet Weisheit bei Mana-Nutzern und Macht bei anderen; gelerntes Könige dient als Alternative. Pro Mitglied wird höchstens ein fehlender Segen angemahnt. Große Segen erfüllen dieselbe Prüfung wie Einzelbuffs. Entfernte Segen werden nicht angeboten.
@@ -45,8 +46,6 @@ Während Healy aktiv ist, werden die bisherigen Blizzard-Gruppen- und Raidfenste
              Buffs.lua
              NativeAuras.lua
              HealPrediction.lua
-             HealStats.lua
-             HealMarkers.lua
              NativeFrames.lua
              IncomingHeals.lua
              UnitUpdates.lua
@@ -60,7 +59,7 @@ Während Healy aktiv ist, werden die bisherigen Blizzard-Gruppen- und Raidfenste
 
 Es werden keine weiteren Addons benötigt. Kopiere den Addon-Ordner so, dass `Healy.toc` direkt unter `AddOns/Healy/` liegt. Ein zusätzlicher Projektordner dazwischen verhindert das Laden.
 
-Die verknüpfte Entwicklungsinstallation verwendet direkt die Dateien dieses Projekts. Nach dem Wechsel auf **0.6.1** WoW einmal vollständig neu starten; spätere Codeänderungen lassen sich mit `/reload` laden. Bei einer kopierten Installation zuerst die Dateien im Addon-Ordner aktualisieren.
+Die verknüpfte Entwicklungsinstallation verwendet direkt die Dateien dieses Projekts. Nach dem Wechsel auf **0.7.0** WoW einmal vollständig neu starten, weil sich die Dateiliste in `Healy.toc` geändert hat; spätere Codeänderungen lassen sich mit `/reload` laden. Bei einer kopierten Installation zuerst die Dateien im Addon-Ordner aktualisieren.
 
 ## Einstellungen
 
@@ -71,7 +70,6 @@ Die verknüpfte Entwicklungsinstallation verwendet direkt die Dateien dieses Pro
 | **Healy aktivieren** | Erweiterung ein- oder ausschalten |
 | **Lebenspunkte in Prozent** | Zusätzliche Lebenspunkteanzeige ein- oder ausschalten |
 | **HoT-Heilung im Lebensbalken** | Türkise Schätzung der eigenen verbleibenden HoT-Heilung ein- oder ausschalten |
-| **Heilschwellen der Aktionsleiste** | Gelernte durchschnittliche Heilung als Zaubermarkierung im Lebensbalken anzeigen; standardmäßig an |
 | **Buffs und Buffhinweise anzeigen** | Aktive Buffs und Hinweise auf fehlende Klassenbuffs ein- oder ausschalten |
 | **Gewünschter Paladinsegen** | Beim Paladin genau eine gewünschte Segenfamilie oder Automatisch/Aus wählen |
 | **Auslaufende Buffs anzeigen** | Native Restzeittexte bei bald auslaufenden Buffs gelb färben, auch im Kampf |
@@ -91,10 +89,6 @@ Wenn eure Gruppe keine Tankrollen zuweist, wähle bei **Dornen** die Option **Al
 Beim Ausschalten von Healy und im Blizzard-Bearbeitungsmodus verschwinden die Healy-Fenster und die ursprünglichen Blizzard-Gruppen- und Raidfenster kehren zurück. Nach dem Verlassen des Bearbeitungsmodus zeigt ein aktiviertes Healy wieder seine eigenen Fenster. Andere Klassen behalten die Blizzard-Anzeige.
 
 Die bisherigen Konfigurationsbefehle bleiben aus Kompatibilitätsgründen verfügbar. **`/healy status`** zeigt weiterhin Einstellungen, Clientversion und die Zahl der erkannten Fenster an.
-
-Die Heilschwellen werden pro Charakter in `HealyDB.healSamples` gespeichert und nach Ausrüstungs- oder Talentwechsel neu gelernt. Direkte und kanalisierte Heilungen werden nach fünf Sekunden ohne weiteres Heilereignis oder beim nächsten gleichen Cast abgeschlossen. Bei bekannten HoTs werden direkter Anteil und Ticks bis zum Entfernen beziehungsweise erneuten Wirken auf dasselbe Ziel summiert; frühes Erneuern verringert entsprechend die tatsächlich gemessene Heilung. Gruppenheilungen zählen je getroffenem Ziel, damit ihre gesamte Gruppenheilung nicht als Einzelziel-Heal angezeigt wird. Ohne abgeschlossene Messung gibt es keine Markierung. Aktionsleistenänderungen werden außerhalb des Kampfes eingelesen.
-
-Das Lernen benötigt zugängliche Combat-Log-Ereignisse. Sperrt der Forever-Client diese APIs oder einzelne Werte, verwirft Healy laufende unvollständige Messungen und verwendet nur bereits gespeicherte Durchschnittswerte. Es gibt keinen Ersatz durch erfundene Messwerte; das Verhalten der öffentlichen Combat-Log-Anbindung muss noch im laufenden Client geprüft werden. Die Markierungen skalieren über native Balken auch bei geheimen maximalen Lebenspunkten und bleiben eine Orientierung: Krits, Zielmodifikatoren und bereits eingehende Heilung können die passende Heilmenge verändern.
 
 ## Heilen und Buffen per Mouseover
 
@@ -148,7 +142,6 @@ Die Tests verwenden nachgebildete WoW-APIs. Sie ersetzen keinen Test im Spiel, i
 - Verjüngung und Nachwachsen auf mehrere Mitglieder wirken: feste HoT-Symbole und türkise Restheilung im Lebensbalken prüfen, auch bei Erneuern, Ablauf und gleichzeitig eingehender direkter Heilung. Bei vollem Leben darf der Prognosestreifen nicht über den Balkenrand hinausragen. Prognoseschalter aus-/einschalten; unbekannte Tooltiptexte, gesperrte Ziele, Gruppenwechsel und HoT-Entfernung prüfen. Im Kampf ein Raidmitglied ein- oder austreten lassen beziehungsweise Untergruppen tauschen: bestehende HoT-Streifen müssen bleiben, neue Casts müssen erscheinen, ein neu belegter Platz darf keinen HoT des vorherigen Mitglieds zeigen.
 - Priester: Erneuerung und Schild, drei gelernte Bufffamilien sowie Einzel-/Gebetsränge prüfen. Schamane: alle gelernten Forever-Springflut-Ränge, direkte Heilung und HoT-Anteil getrennt prüfen. Paladin: native direkte Heilungen, Schutz-/Freiheitssegen, einzelne/große Segen und jede Auswahl im Segenmenü prüfen. Keine mehrfachen Segenpflichten, Schild-Heilprognosen oder dauerhaften Totemwarnungen.
 - Lange Namen bei minimaler, voreingestellter und maximaler Breite und Höhe prüfen. Name, Rollen-/Bereitschaftssymbole, Lebensbalken, Ressourcen und Buffzeile müssen innerhalb der Karte bleiben. „Tot“ und „Offline“ müssen im Lebensbalken stehen. Heilungsvorhersage, Absorption und Klickzaubern prüfen.
-- Mehrere Ränge eines direkten Heals und einen Mouseover-Makro-Heal auf die Aktionsleisten legen, wiederholt mit und ohne Overheal wirken und die goldenen Schwellen prüfen. HoTs vollständig auslaufen lassen und früh erneuern; Gruppen-/Kanalheilung darf nicht die Summe aller Ziele als Einzelzielwert anzeigen. Markierungen bei veränderter maximaler Gesundheit, schmalen Karten, gleichen Heilwerten und im Kampf auf Überlagerungen prüfen. Schalter, `/reload`, Charakterwechsel, Ausrüstungs-/Talentwechsel und eingeschränkte Combat-Log-Daten prüfen; ohne verwertbare Messung muss die Markierung ausbleiben.
 - Kopfzeilen außerhalb des Kampfes verschieben und die getrennten Gruppen-/Raidpositionen prüfen. Im Kampf Maße ändern oder Healy ausschalten: Die Änderung muss nach Kampfende greifen.
 - Während Healy aktiv ist, dürfen die alten Blizzard-Gruppen- und Raidfenster weder sichtbar noch als unsichtbare Klickflächen vorhanden sein. Auch nach einem nativen erneuten `Show()` im Kampf prüfen; Spieler- und Zielfenster müssen weiter sichtbar und bedienbar bleiben.
 - Healy aus-/einschalten und den Bearbeitungsmodus öffnen/schließen: ursprüngliche Blizzard-Elternrahmen und Sichtbarkeit müssen zurückkehren beziehungsweise wieder ausgeblendet werden. Wechsel im Kampf müssen sicher bis Kampfende warten.
@@ -158,6 +151,7 @@ Die Tests verwenden nachgebildete WoW-APIs. Sie ersetzen keinen Test im Spiel, i
 - Rollenwechsel und Bereitschaftsprüfung testen. Native Aura-Buttons dürfen keine Mausklicks abfangen. Keine geheimen Texte, Sichtbarkeiten, Stapelzahlen oder Aura-Kinder zur eigenen Auswertung lesen.
 - `/reload`, vollständigen Neustart und gespeicherte Einstellungen prüfen; anschließend zusammen mit den tatsächlich verwendeten UI- und Klickzauber-Addons testen.
 - Änderungen der Addon-Einschränkungen prüfen und auf Lua-Fehler oder Meldungen zu blockierten Aktionen achten.
+- Update auf 0.7.0: WoW neu starten; das Menü zeigt keine Heilschwellen mehr, es erscheinen keine goldenen Markierungen, keine Lua-Fehler wegen fehlender Dateien. Nach `/reload` enthält `HealyDB` weder `healSamples` noch `healMarkers`; alle übrigen Einstellungen bleiben erhalten.
 - Regression 0.6.1: Login, Gruppen-/Raidwechsel, Lebens-/Maximallebensänderung und Kampfende prüfen. `CompactUnitFrame_UpdateHealPrediction` darf für Healy-Karten nicht mehr aufgerufen werden; grüne Heilungs-, blaue Schild- und türkise HoT-Anzeigen müssen auch bei geheimen Zahlen weiterlaufen. Keine wiederkehrenden `maxHealth`-Vergleiche in der Konsole.
 
 ## API-Grundlage
@@ -169,6 +163,6 @@ Die Implementierung orientiert sich am Forever-Zweig des Blizzard-UI-Quellcodes:
 - [Native geschützte Gruppen-/Raidknöpfe](https://raw.githubusercontent.com/Gethe/wow-ui-source/forever/Interface/AddOns/Blizzard_UnitFrame/Shared/CompactRaidGroup.xml)
 - [Einheiten-API, einschließlich UnitHealthPercent](https://raw.githubusercontent.com/Gethe/wow-ui-source/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/UnitDocumentation.lua)
 - [Nativer Heilungsrechner](https://raw.githubusercontent.com/Gethe/wow-ui-source/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/UnitHealPredictionCalculatorAPIDocumentation.lua)
-- [Aktionsleisten-API](https://raw.githubusercontent.com/Gethe/wow-ui-source/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/ActionBarFrameDocumentation.lua), [Combat-Log-Einschränkungen](https://raw.githubusercontent.com/Gethe/wow-ui-source/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/CombatLogDocumentation.lua) und [öffentlicher interner Combat-Log-Callback](https://raw.githubusercontent.com/Gethe/wow-ui-source/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/CombatLogInternalDocumentation.lua)
+- [Combat-Log-Einschränkungen](https://raw.githubusercontent.com/Gethe/wow-ui-source/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/CombatLogDocumentation.lua) und [sicherer Combat-Log-Zugriff nur für Blizzard-Code](https://raw.githubusercontent.com/Gethe/wow-ui-source/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/CombatLogSecureDocumentation.lua)
 - [Aura-API](https://raw.githubusercontent.com/Gethe/wow-ui-source/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/UnitAuraDocumentation.lua) und [Secret-Prüfungen](https://raw.githubusercontent.com/Gethe/wow-ui-source/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/SecretPredicateAPIDocumentation.lua)
 - [Native Settings-API](https://raw.githubusercontent.com/Gethe/wow-ui-source/forever/Interface/AddOns/Blizzard_Settings_Shared/Blizzard_Settings.lua) und [Abhängigkeiten der Steuerelemente](https://raw.githubusercontent.com/Gethe/wow-ui-source/forever/Interface/AddOns/Blizzard_Settings_Shared/Blizzard_SettingControls.lua)

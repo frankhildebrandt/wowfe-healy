@@ -169,6 +169,17 @@ test("obsolete scale preferences are ignored when migrating to real card dimensi
     equal(ns.SetOption("groupScale", 150), false)
 end)
 
+test("removed heal threshold data is purged from saved variables on load", function()
+    local ns, env = setup({healMarkers = true, thorns = "all",
+        healSamples = {["Player-1"] = {version = 1, spells = {}}}})
+    env:initialize()
+    equal(ns.db.healMarkers, nil)
+    equal(ns.db.healSamples, nil)
+    equal(ns.db.thorns, "all")
+    equal(ns.defaults.healMarkers, nil)
+    equal(ns.SetOption("healMarkers", true), false)
+end)
+
 test("invalid saved slider values migrate to safe defaults", function()
     for _, invalid in ipairs({0/0, math.huge, -math.huge, -1, 0, 9, 15, 301, 30.5, "60", false}) do
         local ns, env = setup({expireWarningSeconds = invalid})

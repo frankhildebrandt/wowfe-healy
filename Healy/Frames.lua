@@ -83,7 +83,6 @@ local function CreateCard(root, mode, index, unit)
     card.auraDisplay = ns.CreateAuraDisplay(card, unit)
     ns.CreateIncomingHeals(card)
     ns.CreateHealPrediction(card)
-    ns.CreateHealMarkers(card)
     RegisterUnitWatch(card)
     cards[#cards + 1] = card
     return card
@@ -95,7 +94,7 @@ local function EnsureCards()
         and CompactUnitFrame_SetOptionTable and ns.InstallUnitUpdates and ns.BindUnitCard
         and CompactRaidGroupTypeEnum and RegisterUnitWatch and RegisterStateDriver
         and ns.CreateAuraDisplay and ns.CanConfigureNativeAuras and ns.CanConfigureNativeAuras()
-        and ns.CreateIncomingHeals and ns.CreateHealPrediction and ns.CreateHealMarkers) then
+        and ns.CreateIncomingHeals and ns.CreateHealPrediction) then
         ns.discoveryPending = true
         return false
     end
@@ -196,7 +195,6 @@ function ns.RefreshFrames(refreshBuffs)
             end
             ns.RefreshIncomingHeals(card)
             ns.RefreshHealPrediction(card)
-            ns.RefreshHealMarkers(card)
             if refreshBuffs then ns.RefreshAuraDisplay(card.auraDisplay) end
         end
     end
