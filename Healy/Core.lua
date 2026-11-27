@@ -2,10 +2,13 @@ local addonName, ns = ...
 local events = CreateFrame("Frame")
 local defaults = {
     enabled = true, health = true, buffs = true, hotPrediction = true, thorns = "tank",
-    paladinBlessing = "auto", healMarkers = true,
+    paladinBlessing = "auto",
     expiring = true, expireWarningSeconds = 60, groupWidth = 200, groupHeight = 64,
 }
 ns.defaults = defaults
+-- Saved keys of removed features. Heal thresholds relied on combat-log access
+-- that Forever no longer grants to addons, so their samples are meaningless.
+local obsoleteKeys = {"healMarkers", "healSamples"}
 local initialized = false
 local healthElapsed, buffElapsed = 0, 0
 
@@ -33,7 +36,7 @@ local function IsValidOption(key, value)
         return value == "off" or value == "auto" or value == "might"
             or value == "wisdom" or value == "kings"
     elseif key == "enabled" or key == "health" or key == "buffs" or key == "expiring"
-        or key == "hotPrediction" or key == "healMarkers" then
+        or key == "hotPrediction" then
         return type(value) == "boolean"
     elseif key == "expireWarningSeconds" or key == "groupWidth" or key == "groupHeight" then
         if type(value) ~= "number" or value ~= value then return false end
@@ -98,8 +101,14 @@ local function Command(input)
     end
 end
 
+-- Deletes saved data of removed features so it does not linger in HealyDB.
+local function RemoveObsoleteData(db)
+    for _, key in ipairs(obsoleteKeys) do db[key] = nil end
+end
+
 local function Initialize()
     HealyDB = type(HealyDB) == "table" and HealyDB or {}
+    RemoveObsoleteData(HealyDB)
     for key, default in pairs(defaults) do
         if not IsValidOption(key, HealyDB[key]) then HealyDB[key] = default end
     end

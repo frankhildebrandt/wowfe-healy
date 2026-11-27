@@ -45,14 +45,6 @@ function ns.RegisterSettings()
         return enabled:GetValue() and profile ~= nil and profile.hasPeriodicHealing
     end)
 
-    local markers = Register("healMarkers", Settings.VarType.Boolean, "Heilschwellen der Aktionsleiste")
-    local markersControl = Settings.CreateCheckbox(category, markers,
-        "Zeigt Zaubersymbole bei maximalem Leben minus durchschnittlicher Heilung pro Anwendung. "
-        .. "Liegt der Lebensstand links vom Symbol, passt diese Heilmenge ohne durchschnittlichen Overheal. "
-        .. "Gelernt werden eigene, lesbare Heilereignisse einschließlich kritischer Heilung und Overheal; "
-        .. "HoTs werden pro Anwendung summiert. Ohne Messwerte erscheint keine Markierung.")
-    markersControl:SetParentInitializer(enabledControl, function() return enabled:GetValue() end)
-
     local buffs = Register("buffs", Settings.VarType.Boolean, "Buffs und Buffhinweise anzeigen")
     local buffsControl = Settings.CreateCheckbox(category, buffs,
         "Zeigt Buffsymbole mit nativen Restzeiten und Stapelzahlen auch im Kampf. "

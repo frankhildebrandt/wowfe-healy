@@ -200,8 +200,6 @@ local function setup()
     ns.RefreshIncomingHeals = function(card) card.incomingRefreshes = (card.incomingRefreshes or 0) + 1 end
     ns.LayoutHealPrediction = function(card) write(); card.predictionLaidOut = true end
     ns.RefreshHealPrediction = function(card) card.predictionRefreshes = (card.predictionRefreshes or 0) + 1 end
-    ns.CreateHealMarkers = function(card) write(); card.healMarkersCreated = true end
-    ns.RefreshHealMarkers = function(card) card.healMarkersRefreshes = (card.healMarkersRefreshes or 0) + 1 end
     assert(loadfile("Healy/Frames.lua"))("Healy", ns)
     return ns, env
 end
@@ -216,7 +214,6 @@ test("creates five party and forty raid cards with stable secure targets exactly
         equal(card:GetAttribute("*type1"), "target"); equal(card:GetAttribute("*type2"), "togglemenu")
         equal(card.groupType, i <= 5 and CompactRaidGroupTypeEnum.Party or CompactRaidGroupTypeEnum.Raid)
         equal(card.setupCalls, 1); equal(card.updateAllSetupFunc, nil); equal(card.updateAllSetupFuncArg, nil)
-        equal(card.healMarkersCreated, true)
         equal(card.incomingCreated, true)
     end
     local count = #env.frames
@@ -428,8 +425,8 @@ test("requested buff refreshes reach helpers only for visible watched units", fu
     env.units.party4.exists = false; env:updateVisibility()
     ns.RefreshFrames(false); equal(#env.rowRefreshes, 0)
     ns.RefreshFrames(true); equal(#env.rowRefreshes, 4)
-    for index = 1, 4 do equal(ns.cards[index].healMarkersRefreshes, 2) end
-    equal(ns.cards[5].healMarkersRefreshes, nil)
+    for index = 1, 4 do equal(ns.cards[index].predictionRefreshes, 2) end
+    equal(ns.cards[5].predictionRefreshes, nil)
     for i, call in ipairs(env.rowRefreshes) do
         equal(call.display, ns.cards[i].auraDisplay); equal(call.unit, ns.cards[i].healyUnit)
     end
