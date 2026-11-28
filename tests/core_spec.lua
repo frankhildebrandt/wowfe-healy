@@ -556,5 +556,27 @@ test("spellbook events update learned-buff families", function()
     equal(env.knownUpdates, 3)
 end)
 
+-- Forever build 71139 reports an empty realm name and no realm ID at login.
+local function SimulateForever71139Realm()
+    GetBuildInfo = function() return "1.60.1", "71139", "Nov 24 2026", 16001 end
+    GetRealmName = function() return "" end
+    GetRealmID = function() return nil end
+end
+
+test("build 71139 without realm identity initializes and keeps account-wide settings", function()
+    local saved = {enabled = true, groupWidth = 240, expireWarningSeconds = 30}
+    local ns, env = setup(saved)
+    SimulateForever71139Realm()
+    env:initialize()
+    equal(ns.db, saved)
+    equal(ns.db.groupWidth, 240)
+    equal(ns.db.expireWarningSeconds, 30)
+    equal(ns.active, true)
+    equal(env.settingsRegistrations, 1)
+    equal(env.sizeApplications, 1)
+    equal(SLASH_HEALY1, "/healy")
+    equal(type(SlashCmdList.HEALY), "function")
+end)
+
 print(string.format("Core tests: %d passed, %d failed", passed, failed))
 assert(failed == 0, "core test failures: " .. failed)
